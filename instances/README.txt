@@ -17,3 +17,8 @@ not kWh. GRID_CAPACITY and POWER_LEVELS use the same unit (1 unit = 0.6 kW).
 
 Power values must use ordinary decimal notation with at most four decimal
 places (no scientific notation).
+
+These files use alpha = 1. To reproduce alpha = 0.85 or 0.70, create copies
+and multiply only each vehicle's required_power by alpha, rounding to four
+decimal places (nearest, ties up). Leave all other fields unchanged. The
+solver reads the scaled requirements directly; it has no alpha parameter.
