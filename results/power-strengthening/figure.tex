@@ -1,0 +1,107 @@
+% In the paper preamble: \input{power-strengthening/preamble.tex}
+\begin{figure}[tb]
+\centering
+\begingroup
+\providecommand{\PowerDataDir}{power-strengthening/data}
+\pgfplotsset{
+  power/MIP/.style={color=MIPColor,mark=*},
+  power/CP/.style={color=CPColor,mark=square*},
+  power/solid/.style={solid},
+  power/dashed/.style={dash pattern=on 4pt off 2pt},
+  power/curve/.style={
+    const plot,line width=.85pt,mark size=1.5pt,mark repeat=150,
+    mark options={solid,fill=.,draw=.,line width=.5pt}
+  }
+}
+
+% Arguments: panel filename, method, configuration style, marker phase.
+\newcommand{\PowerCurve}[4]{%
+  \addplot[power/curve,power/#2,power/#3,mark phase=#4]
+    table[x=x,y=#2_#3] {\PowerDataDir/#1.dat};
+}
+\newcommand{\PowerPanel}[1]{%
+  \PowerCurve{#1}{MIP}{solid}{7}
+  \PowerCurve{#1}{MIP}{dashed}{17}
+  \PowerCurve{#1}{CP}{solid}{27}
+  \PowerCurve{#1}{CP}{dashed}{37}
+}
+\newcommand{\PowerAxisLabels}{%
+  \node[anchor=north,font=\fontsize{7}{8}\selectfont]
+    at (axis description cs:.25,-.32) {Time (s)};
+  \node[anchor=north,font=\fontsize{7}{8}\selectfont]
+    at (axis description cs:.785,-.32) {LB gap (\%)};
+}
+\newcommand{\PowerConfigLegend}[4]{%
+  \begin{scope}[shift={(#1)}]
+    \node[font=\fontsize{7.5}{8.5}\selectfont] at (0,9.5mm) {#2};
+    \draw[line width=.85pt] (-17mm,5.5mm)--(-12mm,5.5mm);
+    \node[anchor=west,font=\fontsize{7}{8}\selectfont]
+      at (-11mm,5.5mm) {#3};
+    \draw[line width=.85pt,dash pattern=on 4pt off 2pt]
+      (2mm,5.5mm)--(7mm,5.5mm);
+    \node[anchor=west,font=\fontsize{7}{8}\selectfont]
+      at (8mm,5.5mm) {#4};
+  \end{scope}
+}
+
+\begin{tikzpicture}
+\begin{groupplot}[
+  group style={group name=powerbounds,group size=2 by 2,
+               horizontal sep=8mm,vertical sep=9mm},
+  scale only axis,width=.405\textwidth,height=.125\textwidth,
+  % The script already encodes both logarithmic regions; do not add xmode=log.
+  xmin=0,xmax=1,ymin=0,
+  axis x line*=bottom,axis y line*=left,
+  axis line style={line width=.5pt},tick style={line width=.45pt},
+  tick align=outside,major tick length=1.7pt,
+  tick label style={font=\fontsize{6}{7}\selectfont},
+  xtick={0,.223357810322,.5,.641666666667,.785,1},
+  xticklabels={0.01,1,300,$10^{-3}$,$10^{-1}$,$10^2$},
+  ymajorgrids=true,grid style={gray!25,line width=.35pt},clip=false
+]
+\nextgroupplot[ymax=257.715,ytick={0,83,166,249}]
+\PowerPanel{power-makespan}
+\nextgroupplot[ymax=347.76,ytick={0,112,224,336}]
+\PowerPanel{strengthening-makespan}
+\nextgroupplot[ymax=257.715,ytick={0,83,166,249}]
+\PowerPanel{power-costs}
+\PowerAxisLabels
+\nextgroupplot[ymax=347.76,ytick={0,112,224,336}]
+\PowerPanel{strengthening-costs}
+\PowerAxisLabels
+\end{groupplot}
+
+% Draw after the axes are complete so every divider uses its own panel anchors.
+\foreach \panel in {c1r1,c2r1,c1r2,c2r2}{
+  \draw[black,line width=.65pt]
+    (powerbounds \panel.south)--(powerbounds \panel.north);
+}
+
+% Row labels just above the top-left corners, clear of the curves.
+\node[anchor=south west,font=\fontsize{7}{8}\selectfont\bfseries]
+  at ([yshift=1pt]powerbounds c1r1.north west) {Makespan};
+\node[anchor=south west,font=\fontsize{7}{8}\selectfont\bfseries]
+  at ([yshift=1pt]powerbounds c1r2.north west) {Costs};
+
+\PowerConfigLegend{powerbounds c1r1.north}
+  {Fixed vs. adjustable power}{Fixed}{Adjustable}
+\PowerConfigLegend{powerbounds c2r1.north}
+  {With vs. without strengthening}{With}{Without}
+\begin{scope}[shift={($(powerbounds c1r1.north)!0.5!(powerbounds c2r1.north)+(0,14mm)$)}]
+  \draw[MIPColor,line width=.85pt] (-20mm,0)--(-15mm,0);
+  \draw[MIPColor,fill=MIPColor,line width=.5pt] (-17.5mm,0) circle[radius=1.5pt];
+  \node[anchor=west,font=\fontsize{7}{8}\selectfont] at (-14mm,0) {Arc-flow MIP};
+  \draw[CPColor,line width=.85pt] (8mm,0)--(13mm,0);
+  \draw[CPColor,fill=CPColor,line width=.5pt] (10mm,-.5mm) rectangle (11mm,.5mm);
+  \node[anchor=west,font=\fontsize{7}{8}\selectfont] at (14mm,0) {CP};
+\end{scope}
+\node[rotate=90,font=\fontsize{7}{8}\selectfont]
+  at ($(powerbounds c1r1.west)!0.5!(powerbounds c1r2.west)+(-8mm,0)$)
+  {Number of instances};
+\end{tikzpicture}
+\endgroup
+\caption{Fixed versus adjustable power (left, 249 instances)
+and strengthening (right, 336 instances).
+Top: makespan minimization; bottom: cost minimization.}
+\label{f_power_streng}
+\end{figure}

@@ -1,0 +1,72 @@
+% Global colors: MIPColor, CPColor, LPColor, SRColor, EColor (paper preamble).
+\begin{figure}[tb]
+\centering
+\begingroup
+\providecommand{\IntegrationDataDir}{integration/data}
+\pgfplotsset{
+  integration/MIP/.style={color=MIPColor,solid,mark=*},
+  integration/CP/.style={color=CPColor,solid,mark=square*},
+  integration/CP-LP/.style={color=LPColor,solid,mark=triangle*},
+  integration/CP-SR/.style={color=SRColor,solid,mark=star},
+  integration/CP-E/.style={color=EColor,solid,mark=pentagon*},
+  integration/curve/.style={const plot,line width=.85pt,
+    mark size=1.5pt,mark repeat=50,
+    mark options={solid,fill=.,draw=.,line width=.5pt}}
+}
+% Arguments: alpha (filename), method (column), marker phase.
+\newcommand{\IntegrationCurve}[3]{%
+  \addplot[integration/curve,integration/#2,mark phase=#3,forget plot]
+    table[x=x,y=#2] {\IntegrationDataDir/alpha-#1.dat};
+}
+\newcommand{\IntegrationPanel}[1]{%
+  \IntegrationCurve{#1}{MIP}{7}
+  \IntegrationCurve{#1}{CP}{17}
+  \IntegrationCurve{#1}{CP-LP}{27}
+  \IntegrationCurve{#1}{CP-SR}{37}
+  \IntegrationCurve{#1}{CP-E}{47}
+  \node[anchor=north,font=\fontsize{7}{8}\selectfont]
+    at (axis description cs:.25,-.15) {Time (s)};
+  \node[anchor=north,font=\fontsize{7}{8}\selectfont]
+    at (axis description cs:.785,-.15) {LB gap (\%)};
+}
+\begin{tikzpicture}
+\begin{groupplot}[
+  group style={group name=integrationbounds,group size=3 by 1,horizontal sep=6mm},
+  scale only axis,width=.26\textwidth,height=.22\textwidth,
+  % Data coordinates already encode the two log scales; do not add xmode=log.
+  xmin=0,xmax=1,ymin=0,ymax=116,
+  axis x line*=bottom,axis y line*=left,
+  axis line style={line width=.5pt},tick style={line width=.45pt},
+  tick align=outside,major tick length=1.7pt,
+  tick label style={font=\fontsize{6}{7}\selectfont},
+  xtick={0,.223357810322,.5,.641666666667,.856666666667,1},
+  xticklabels={0.01,1,{\makebox[0pt][r]{300\hspace{2pt}}},$10^{-3}$,1,100},
+  ytick={0,28,56,84,112},ymajorgrids=true,
+  grid style={gray!25,line width=.35pt},clip=false,
+  ylabel style={font=\fontsize{7}{8}\selectfont},
+  title style={font=\fontsize{8}{9}\selectfont,yshift=1pt},
+  legend style={draw=none,fill=none,font=\fontsize{7}{8}\selectfont,
+    legend columns=5,column sep=4pt,at={(.5,1.25)},anchor=south},
+  legend cell align=left
+]
+\nextgroupplot[title={$\alpha=1.0$},ylabel={Number of instances}]
+\IntegrationPanel{1.0}
+\nextgroupplot[title={$\alpha=0.85$},yticklabels={}]
+\IntegrationPanel{0.85}
+\addlegendimage{integration/curve,integration/MIP}\addlegendentry{Arc-flow MIP}
+\addlegendimage{integration/curve,integration/CP}\addlegendentry{CP}
+\addlegendimage{integration/curve,integration/CP-LP}\addlegendentry{CP+LP}
+\addlegendimage{integration/curve,integration/CP-SR}\addlegendentry{CP+SR}
+\addlegendimage{integration/curve,integration/CP-E}\addlegendentry{CP+E}
+\nextgroupplot[title={$\alpha=0.70$},yticklabels={}]
+\IntegrationPanel{0.7}
+\end{groupplot}
+\foreach \panel in {c1r1,c2r1,c3r1}{
+  \draw[black,line width=.65pt]
+    (integrationbounds \panel.south)--(integrationbounds \panel.north);
+}
+\end{tikzpicture}
+\endgroup
+\caption{Propagation strategies under cost minimization (112 instances per $\alpha$).}
+\label{f_integration}
+\end{figure}

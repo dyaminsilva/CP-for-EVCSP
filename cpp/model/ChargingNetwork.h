@@ -2,31 +2,31 @@
 
 #include "EVCSP.h"
 #include "ChargingCommon.h"
+#include "LPBound.h"
 
 #include <ilcplex/ilocplex.h>
 #include <utility>
 
 namespace model {
 
-// solve the MILP, or its LP relaxation
+// shared arc-flow formulation for MIP and LP-bound preprocessing.
 struct ChargingNetwork {
-    // tracks an EV network
     struct Route {
         int vehicleId, first, levels, sink;
         std::vector<std::pair<int, int>> arcs;
     };
 
     IloModel model;  // CPLEX model
-	IloRangeArray sideRows; // side constraints for the MILP (different from network )
-    IloNumVarArray arcVariables; // variables
-    IloExpr cost; // charging cost
-	IloNumVar z, peak; // peak power variable
-	std::vector<std::vector<IloExpr>> powerLevel; // expressions for power level per vehicle and period (to recover the solution)
-    std::vector<Route> routes; // list of charging network (one per EV)
-    // tracks the solution
-    ChargingResult result;
+    IloRangeArray flowRows, sideRows;
+    std::vector<std::pair<BoundRow, int>> rowTags; // maps side rows to CP expressions
+    IloNumVarArray arcVariables;
+    IloExpr objectiveExpr; // cost or last occupied period
+    IloNumVar z, peak; // last occupied period and peak power, respectively
+    std::vector<std::vector<IloExpr>> powerLevel; // level per EV and period for schedule recovery
+    std::vector<Route> routes;
+    ChargingResult result; // initial bounds and any result established during construction
 
-    // build the MILP model
+    // binary arcs for MIP; continuous arcs for the LP relaxation.
     ChargingNetwork(IloEnv env, const EVCSP& data, const std::string& objective,
                     IloNumVar::Type arcType = ILOBOOL);
 };

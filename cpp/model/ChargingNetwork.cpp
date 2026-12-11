@@ -22,7 +22,7 @@ IloExpr costObjective(IloEnv env, const EVCSP& data,
 
 ChargingNetwork::ChargingNetwork(IloEnv env, const EVCSP& data, const std::string& objective,
                                  IloNumVar::Type arcType)
-    : model(env), sideRows(env), arcVariables(env), cost(env), powerLevel(data.vehicles.size()) {
+    : model(env), flowRows(env), sideRows(env), arcVariables(env), objectiveExpr(env), powerLevel(data.vehicles.size()) {
     const bool costs = objective == "costs";
     const bool strengthen = constants::Strengthen;
     const auto points = strengthen ? charging::pointBounds(data) : charging::PointBounds{};
@@ -42,9 +42,14 @@ ChargingNetwork::ChargingNetwork(IloEnv env, const EVCSP& data, const std::strin
     int lastEnd = 0;
 
     // time-power expanded network
-    const auto addSide = [&](IloRange row) {
+    const auto addSide = [&](IloRange row, BoundRow kind, int id = 0) {
         model.add(row);
         sideRows.add(row);
+        rowTags.emplace_back(kind, id);
+    };
+    const auto addFlow = [&](IloRange row) {
+        model.add(row);
+        flowRows.add(row);
     };
     z = IloNumVar(env, 0.0, horizon, ILOFLOAT, "z"); // Section 4.1: for makespan minimization
     peak = IloNumVar(env, 0.0, grid, ILOFLOAT, "peak"); // Nonnegative peak power for FRD charges
@@ -70,7 +75,7 @@ ChargingNetwork::ChargingNetwork(IloEnv env, const EVCSP& data, const std::strin
             : window + 1;
         // quick check for infeasibility
         if (data.B == 0 || maximum == 0 || window <= 0 || minimumPeriods > window) {
-            // Avoid an invalid network; let the engine certify the contradiction.
+            // avoid an invalid network; let the engine certify the contradiction.
             IloExpr zero(env);
             model.add(zero >= 1);
             zero.end();
@@ -102,7 +107,7 @@ ChargingNetwork::ChargingNetwork(IloEnv env, const EVCSP& data, const std::strin
         }
 
         // arc set A4: vehicle starts charging at time t with power level ell
-        // The duration lower bound permits only these source and sink arcs.
+        // the duration lower bound permits only these source and sink arcs.
         for (int t = first; t <= last - durationBound + 1; ++t) {
             for (int ell = 1; ell <= levels; ++ell) {
                 IloNumVar y(env, 0.0, 1.0, arcType);             // MILP-j (continuous in the LP)
@@ -146,26 +151,27 @@ ChargingNetwork::ChargingNetwork(IloEnv env, const EVCSP& data, const std::strin
             }
         }
 
-        model.add(source == 1);                                // MILP-b (select one schedule)
+        addFlow(source == 1);                                  // MILP-b (select one schedule)
         for (int t = first; t <= last; ++t) {
             for (int ell = 1; ell <= levels; ++ell) {
-                model.add(flow[t][ell] == 0);                   // MILP-c (flow balance)
+                addFlow(flow[t][ell] == 0);                     // MILP-c (flow balance)
                 flow[t][ell].end();
             }
         }
-        addSide(energy >= requirement);                        // MILP-g (energy requirement)
+        addSide(energy >= requirement, BoundRow::Energy, vehicle.id); // MILP-g
         if (strengthen) {
             IloExpr assignedPoints(env);
             for (int t = first; t <= last; ++t) {
                 assignedPoints += powerLevel[r][t];
                 pointUsage[t] += powerLevel[r][t];
             }
-            addSide(assignedPoints >= static_cast<IloNum>(points.required[r])); // (2a) point requirement
+            addSide(assignedPoints >= static_cast<IloNum>(points.required[r]),
+                    BoundRow::PointRequirement, vehicle.id); // (2a) point requirement
             assignedPoints.end();
         }
-        addSide(adjustments <= data.N);                        // MILP-h (maximum number of adjustments)
-        addSide(duration >= durationBound);                    // lower bound on duration (minimum number of charging periods)
-        addSide(completion - z <= 0);                          // Section 4.1: makespan extension
+        addSide(adjustments <= data.N, BoundRow::Adjustments, vehicle.id); // MILP-h
+        addSide(duration >= durationBound, BoundRow::Duration, vehicle.id);
+        addSide(completion - z <= 0, BoundRow::Completion, vehicle.id); // makespan extension
         source.end();
         energy.end();
         adjustments.end();
@@ -193,22 +199,23 @@ ChargingNetwork::ChargingNetwork(IloEnv env, const EVCSP& data, const std::strin
         }
     }
     for (int t = 1; t <= horizon; ++t) {
-        addSide(chargerUsage[t] <= data.B);                     // MILP-e (charger usage)
-        addSide(gridUsage[t] <= grid);                          // MILP-f (grid usage)
+        addSide(chargerUsage[t] <= data.B, BoundRow::Chargers, t); // MILP-e
+        addSide(gridUsage[t] <= grid, BoundRow::Grid, t);         // MILP-f
         if (strengthen)
-            addSide(pointUsage[t] <= static_cast<IloNum>(points.capacity)); // (2a) point capacity
+            addSide(pointUsage[t] <= static_cast<IloNum>(points.capacity), BoundRow::PointCapacity, t); // (2a)
         if (costs)
-            addSide(gridUsage[t] - peak <= 0);                 // MILP-i
+            addSide(gridUsage[t] - peak <= 0, BoundRow::Peak, t); // MILP-i
     }
     if (costs) {
         IloExpr expression = costObjective(env, data, gridUsage, peak);
-        if (strengthen) addSide(expression >= points.cost);                          // (3) cost lower bound
+        if (strengthen) addSide(expression >= points.cost, BoundRow::ObjectiveFloor); // (3)
         model.add(IloMinimize(env, expression));                      // MILP-a
-        cost += expression;
+        objectiveExpr += expression;
         result.lowerBound = points.cost;
         expression.end();
     } else {
         model.add(IloMinimize(env, z));                         // Section 4.1: makespan objective
+        objectiveExpr += z;
     }
     for (int t = 1; t <= horizon; ++t) {
         chargerUsage[t].end();

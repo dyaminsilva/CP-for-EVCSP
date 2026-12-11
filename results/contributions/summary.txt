@@ -1,0 +1,98 @@
+FINAL ADDITIVE CP+SR / CP+E: paired cost-bound improvements
+336 instance-alpha pairs; alpha = 1.0, 0.85, 0.7; 300-second runs.
+Inputs: merged-results TXT only; never earlier maximum-of-bounds CP-WS-MC files.
+Reference = best feasible Objective across the seven integration methods and weakened MIP/CP.
+Also includes validated makespan-schedule costs for R201-50/R205-50 at alpha=1.0.
+Supplemental references never change a cost run's objective, status, time or feasibility.
+This is the same reference pool as prepare_integration_plot.py.
+UB gap = 100*(UB-reference)/reference; LB gap = 100*max(0,reference-LB)/reference.
+Delta = gap(CP+LP) - gap(strategy), in percentage points.
+Improved: Delta > 0.01; near-zero: |Delta| <= 0.01; deteriorated: Delta < -0.01.
+Exact equality below means equal gaps at the precision of the published TXT values.
+Primal: common feasible intersection of CP+LP, CP+S, CP+R, CP+SR and CP+E.
+Dual: common valid-LB/reference intersection, including runs without feasible solutions.
+Small negative LB gaps are clipped only within 0.001 objective units of TXT rounding.
+
+method feasible gained_vs_LP lost_vs_LP net_vs_LP
+CP-LP 320 0 0 0
+CP-S 321 4 3 1
+CP-R 323 4 1 3
+CP-SR 317 3 6 -3
+CP-E 313 1 8 -7
+
+metric method n improved near_zero deteriorated exactly_equal min_delta_pp max_delta_pp
+primal CP-S 311 47 264 0 81 -0.008866452 6.589187372
+primal CP-R 311 41 260 10 84 -0.455369245 6.589187372
+primal CP-SR 311 47 264 0 72 -0.008894160 6.589187372
+primal CP-E 311 34 253 24 82 -1.062161707 6.589187372
+dual CP-S 336 0 336 0 336 0.000000000 0.000000000
+dual CP-R 336 5 331 0 331 0.000000000 0.153453271
+dual CP-SR 336 7 329 0 329 0.000000000 0.248713452
+dual CP-E 336 5 331 0 331 0.000000000 0.310342063
+
+Missing feasible reference: 0
+
+Missing paired lower bound: 0
+
+Excluded from common primal comparison: 25
+  1.0/R101-25
+  1.0/R102-25
+  1.0/RC105-25
+  1.0/R201-25
+  1.0/RC205-25
+  1.0/R101-50
+  1.0/R102-50
+  1.0/R103-50
+  1.0/R105-50
+  1.0/R106-50
+  1.0/R108-50
+  1.0/R109-50
+  1.0/R112-50
+  1.0/RC101-50
+  1.0/RC102-50
+  1.0/RC103-50
+  1.0/R201-50
+  1.0/R202-50
+  1.0/R203-50
+  1.0/R205-50
+  1.0/R206-50
+  1.0/R210-50
+  1.0/RC203-50
+  1.0/RC205-50
+  1.0/RC206-50
+
+Rounding-clipped lower bounds: 2
+0.7/C105-50/MIP: 0.001
+0.7/C106-50/MIP: 0.001
+
+Input SHA256 hashes:
+cf865e3ab57a89bc7ab51d2ec85194aaca5e26205f34e4866c845a47616b101b  03-Arc-Flow-Based-Propagation/costs/alpha-1.0/results-MIP.txt
+1e68cb20e0731dddeee20d0c733b9f3b70bbcbb8cf4156a88ea0a7b79a52c8c2  03-Arc-Flow-Based-Propagation/costs/alpha-1.0/results-CP.txt
+f166477230cf4b30890c30db9138b5803c82be7c56884fb355681524558a5079  03-Arc-Flow-Based-Propagation/costs/alpha-1.0/results-CP-LP.txt
+938ce38f83a8d2c0a8937a9d31bd77acb2912c7e82a5eeda94c3e25ef2feff49  03-Arc-Flow-Based-Propagation/costs/alpha-1.0/results-CP-S.txt
+cbcb3a2984576ad90974cfdb8c2dca9b253b1b101acbafef28a2b9d1b8d263ed  03-Arc-Flow-Based-Propagation/costs/alpha-1.0/results-CP-R.txt
+fb4c0151fef0e948ebd082f7c6c0765d63decfc0f3f278e1ce7f74de41cbe53f  03-Arc-Flow-Based-Propagation/costs/alpha-1.0/results-CP-SR.txt
+d6b409d1c9313d1f1bc4501bc883857ba6dd26f15f4c07247cc98222eb094189  03-Arc-Flow-Based-Propagation/costs/alpha-1.0/results-CP-E.txt
+88f7cb209c96e427be2fcbb3cfa505b109fec6618f0dceb925d64065824f8719  02-Strengthening/without/alpha-1.0/costs/results-MIP.txt
+cfbd39e52876b2676a4185f1afd512a874fef029be258e31de412e577894a51d  02-Strengthening/without/alpha-1.0/costs/results-CP.txt
+50522219f71a124e1781205264a99f6e8f6f4080c34ee6323431456d895f2209  03-Arc-Flow-Based-Propagation/costs/alpha-0.85/results-MIP.txt
+575c58cdce92a50fc43a4e1ecfcf76455d8a59711273429306227abaa854f33a  03-Arc-Flow-Based-Propagation/costs/alpha-0.85/results-CP.txt
+ed6614a22978b20adc385a2bd8c7109ebcc72ee8e3abeda085f3132d8f3968f7  03-Arc-Flow-Based-Propagation/costs/alpha-0.85/results-CP-LP.txt
+c08f57164b2685574627a25299d4b3cedc8c7aacfff22457082d154606a7afdc  03-Arc-Flow-Based-Propagation/costs/alpha-0.85/results-CP-S.txt
+d621dfd7ca087ce350dfc16462f47c66aee7b8878cd5c4429fe83df673ea7888  03-Arc-Flow-Based-Propagation/costs/alpha-0.85/results-CP-R.txt
+42d544d11bcd181292e21bfce50adfd8af741368460c6dbb143415ce02fd68a6  03-Arc-Flow-Based-Propagation/costs/alpha-0.85/results-CP-SR.txt
+7bf87755952daa053ce9f57b9459c8f739e3d8c8b068db3abb35444e28636f9a  03-Arc-Flow-Based-Propagation/costs/alpha-0.85/results-CP-E.txt
+3ba34d0db4564c4e4592e0bfcc9ae96ee27aaf8a90044007b6d1d14a80bc0d33  02-Strengthening/without/alpha-0.85/costs/results-MIP.txt
+c9e3b4ebc7d21773683d0851fc2b77003727e6e5d0210afc990d226be7c4bd28  02-Strengthening/without/alpha-0.85/costs/results-CP.txt
+5c9a0a353c469a9bcbd05c89c7087c1fd1e8b96430ce2867b7226d534e9b23c4  03-Arc-Flow-Based-Propagation/costs/alpha-0.7/results-MIP.txt
+82fb5fe2a9e59efc3b7c204fdd65582d7ab4d36f58666f9fa8e2e5417a0ec877  03-Arc-Flow-Based-Propagation/costs/alpha-0.7/results-CP.txt
+0c740316009420aa8c3b50218d00954ed7819929c205d4c9565eb0b17df83312  03-Arc-Flow-Based-Propagation/costs/alpha-0.7/results-CP-LP.txt
+506a51cd98930a03876d78bc6fc8e262441b773365ccf39150e4cd840e8140f8  03-Arc-Flow-Based-Propagation/costs/alpha-0.7/results-CP-S.txt
+0793e1eaf9fc8a44c7d9f0271787bd75b50a62a78c918edb22c0a367b7db990d  03-Arc-Flow-Based-Propagation/costs/alpha-0.7/results-CP-R.txt
+0e68341b09ae0d3208d4c4cb597ef6710f91a621f4857ed2a630d1f621191d66  03-Arc-Flow-Based-Propagation/costs/alpha-0.7/results-CP-SR.txt
+5ebdaeda2983003fd3fee0c830797c91773b6b86d3c9918949ce094c57223510  03-Arc-Flow-Based-Propagation/costs/alpha-0.7/results-CP-E.txt
+8479f5f6c2ad45a9dde12ab8dd711af4bca6158229e7d342c1ea1e7a22a908d1  02-Strengthening/without/alpha-0.7/costs/results-MIP.txt
+22c301e7bb9ee5dde1c6f11efdaa16369a6875cf526d62fea8b7cf8fc6edb044  02-Strengthening/without/alpha-0.7/costs/results-CP.txt
+82dbef78810ada6b9ee7b875b390d0a8706e106aee55a83a46806667a387a6ad  references/cost-reference-schedules.txt
+
+PASS: 27 input tables; all 81 result TXT files unchanged; eight distributions checked.

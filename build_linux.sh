@@ -14,10 +14,11 @@ g++ -std=c++20 -O2 -DNDEBUG -DIL_STD -m64 -fPIC -fno-strict-aliasing \
     cpp/model/EVCSP.cpp \
     cpp/model/ChargingCommon.cpp \
     cpp/model/CP.cpp \
-    cpp/model/CostPropagation.cpp \
+    cpp/model/SlackPropagation.cpp \
+    cpp/model/RoutePropagation.cpp cpp/model/EmbeddedPropagation.cpp \
     cpp/model/MIP.cpp \
     cpp/model/ChargingNetwork.cpp \
-    cpp/model/CostLP.cpp \
+    cpp/model/LPBound.cpp \
     -L"$studio/cplex/lib/x86-64_linux/static_pic" \
     -L"$studio/cpoptimizer/lib/x86-64_linux/static_pic" \
     -L"$studio/concert/lib/x86-64_linux/static_pic" \

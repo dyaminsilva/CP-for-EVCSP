@@ -3,13 +3,14 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <stdexcept>
 
 using namespace model;
 
 namespace {
 
-// use the same block recovery at termination (just for printing the solution)
+// recover charging blocks from the selected arc-flow path.
 std::vector<ChargingBlock> readBlocks(const EVCSP& data, const std::vector<std::vector<IloExpr>>& powerLevel, IloCplex cplex) {
     std::vector<ChargingBlock> blocks;
     for (std::size_t r = 0; r < data.vehicles.size(); ++r) {
@@ -28,16 +29,28 @@ std::vector<ChargingBlock> readBlocks(const EVCSP& data, const std::vector<std::
     return blocks;
 }
 
+std::int64_t cutsInUse(IloCplex cplex) {
+    // count documented cut families in use, not all cuts generated.
+    std::int64_t count = 0;
+    for (const auto type : {IloCplex::CutCover, IloCplex::CutGubCover, IloCplex::CutFlowCover,
+         IloCplex::CutClique, IloCplex::CutFrac, IloCplex::CutMir, IloCplex::CutFlowPath,
+         IloCplex::CutDisj, IloCplex::CutImplBd, IloCplex::CutZeroHalf, IloCplex::CutMCF,
+         IloCplex::CutLiftProj, IloCplex::CutUser, IloCplex::CutTable, IloCplex::CutSolnPool,
+         IloCplex::CutLocalImplBd, IloCplex::CutBQP, IloCplex::CutRLT, IloCplex::CutBenders}) {
+        count += cplex.getNcuts(type);
+    }
+    return count;
+}
+
 } // namespace
 
-// solves the MIP
 ChargingResult model::solveMIP(const EVCSP& data, const std::string& objective, double timeLimit,
-                                bool log) {
+                               bool log) {
     const bool costs = objective == "costs";
     const int horizon = data.last_charging_period;
     IloEnv env;
     try {
-        ChargingNetwork network(env, data, objective); // creates the model
+        ChargingNetwork network(env, data, objective);
         ChargingResult result = network.result;
         if (result.hasSolution()) {
             env.end();
@@ -45,9 +58,8 @@ ChargingResult model::solveMIP(const EVCSP& data, const std::string& objective, 
         }
         IloCplex cplex(network.model);
 
-	// Added for deterministic behavior
-	cplex.setParam(IloCplex::Param::RootAlgorithm, IloCplex::Dual);
-	cplex.setParam(IloCplex::Param::Parallel, 1); // explicitly deterministic
+        cplex.setParam(IloCplex::Param::RootAlgorithm, IloCplex::Dual);
+        cplex.setParam(IloCplex::Param::Parallel, 1); // deterministic parallel search
 
         cplex.setParam(IloCplex::Param::ClockType, 2); // elapsed wall-clock time
         cplex.setParam(IloCplex::Param::Threads, constants::SolverThreads);
@@ -56,14 +68,18 @@ ChargingResult model::solveMIP(const EVCSP& data, const std::string& objective, 
             cplex.setOut(env.getNullStream());
             cplex.setWarning(env.getNullStream());
         }
-        if (timeLimit <= 0.0) { cplex.end(); env.end(); return result; }
+        if (timeLimit <= 0.0) {
+            cplex.end();
+            env.end();
+            return result;
+        }
         cplex.setParam(IloCplex::Param::TimeLimit, timeLimit);
         const double start = cplex.getCplexTime();
         const bool found = cplex.solve();
         result.solveTime = cplex.getCplexTime() - start;
         const auto status = cplex.getStatus();
         if (!found && status == IloAlgorithm::Infeasible) result.status = ChargingStatus::Infeasible;
-        // a limit without an incumbent retains Unknown
+        // a time-limit without an incumbent retains Unknown.
         if (status != IloAlgorithm::Infeasible && cplex.isMIP()) {
             try {
                 double bound = cplex.getBestObjValue();
@@ -72,13 +88,12 @@ ChargingResult model::solveMIP(const EVCSP& data, const std::string& objective, 
                     result.lowerBound = std::max(result.lowerBound, bound);
                 }
             } catch (const IloCplex::Exception& ex) {
-                // A limit before the initial relaxation can leave no CPLEX solution information.
+                // a time-limit before the initial relaxation can leave no CPLEX solution information.
                 if (ex.getStatus() != CPXERR_NO_SOLN) throw;
             }
         }
         if (found) {
             result.status = status == IloAlgorithm::Optimal ? ChargingStatus::Optimal : ChargingStatus::Feasible;
-            // recovers charging blocks from the solution
             result.blocks = readBlocks(data, network.powerLevel, cplex);
             for (const auto& block : result.blocks)
                 result.completionTime = std::max(result.completionTime, block.end);
@@ -86,16 +101,7 @@ ChargingResult model::solveMIP(const EVCSP& data, const std::string& objective, 
             result.lowerBound = std::min(result.lowerBound, result.objectiveValue);
         }
         result.nodes = cplex.isMIP() ? cplex.getNnodes64() : 0;
-        // sum the documented cut families: these are cuts in use, not all cuts generated.
-        result.cutsInUse = 0;
-        for (const auto type : {IloCplex::CutCover, IloCplex::CutGubCover, IloCplex::CutFlowCover,
-             IloCplex::CutClique, IloCplex::CutFrac, IloCplex::CutMir, IloCplex::CutFlowPath,
-             IloCplex::CutDisj, IloCplex::CutImplBd, IloCplex::CutZeroHalf, IloCplex::CutMCF,
-             IloCplex::CutLiftProj, IloCplex::CutUser, IloCplex::CutTable, IloCplex::CutSolnPool,
-             IloCplex::CutLocalImplBd, IloCplex::CutBQP, IloCplex::CutRLT, IloCplex::CutBenders}) {
-             result.cutsInUse += cplex.getNcuts(type);
-        }
-		// close CPLEX and the environment
+        result.cutsInUse = cutsInUse(cplex);
         cplex.end();
         env.end();
         return result;

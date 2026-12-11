@@ -1,0 +1,80 @@
+% Global colors: SColor, RColor, SRColor, EColor (paper preamble).
+\begin{figure}[tb]
+\centering
+\begingroup
+\providecommand{\ContribDataDir}{contributions/data}
+\pgfplotstableread{\ContribDataDir/primal.dat}\ContribPrimal
+\pgfplotstableread{\ContribDataDir/dual.dat}\ContribDual
+\pgfplotstablegetelem{0}{n}\of\ContribPrimal
+\edef\ContribPrimalN{\pgfplotsretval}
+\pgfplotstablegetelem{0}{n}\of\ContribDual
+\edef\ContribDualN{\pgfplotsretval}
+\pgfplotsset{
+  contrib/S/.style={color=SColor,mark=diamond*,mark size=1.5pt},
+  contrib/R/.style={color=RColor,mark=triangle*,mark size=1.5pt},
+  contrib/SR/.style={color=SRColor,mark=star,mark size=1.9pt},
+  contrib/E/.style={color=EColor,mark=pentagon*,mark size=1.5pt},
+  contrib/points/.style={only marks,line width=.45pt,
+    mark options={solid,fill=.,draw=.},unbounded coords=jump}
+}
+% Arguments: data table, strategy, row, show approach label (0/1).
+\newcommand{\ContribRow}[4]{%
+  \addplot[contrib/points,contrib/#2] table[x=x#2,y=y#2] {#1};
+  \pgfplotstablegetelem{0}{near#2}\of#1
+  % Freeze the count before pgfplots defers the node's coordinates.
+  \edef\ContribCountNode{\noexpand\node[fill=black!5,inner sep=1.3pt,text=#2Color]
+    at (axis cs:0,#3) {\pgfplotsretval};}
+  \ContribCountNode
+  \ifnum#4=1
+    \node[anchor=east,text=#2Color] at (axis cs:-3.43,#3) {CP+#2};
+  \fi
+}
+\newcommand{\ContribPanel}[2]{%
+  \path[fill=black!5] (axis cs:-1,-.48) rectangle (axis cs:1,3.48);
+  \draw[black!30,line width=.4pt,densely dashed]
+    (axis cs:-1,-.48)--(axis cs:-1,3.48)
+    (axis cs:1,-.48)--(axis cs:1,3.48);
+  \draw[black!25,line width=.4pt] (axis cs:0,-.48)--(axis cs:0,3.48);
+  \draw[black!15,line width=.35pt]
+    (axis cs:-3.3,0)--(axis cs:4.15,0)
+    (axis cs:-3.3,1)--(axis cs:4.15,1)
+    (axis cs:-3.3,2)--(axis cs:4.15,2)
+    (axis cs:-3.3,3)--(axis cs:4.15,3);
+  \ContribRow{#1}{S}{3}{#2}
+  \ContribRow{#1}{R}{2}{#2}
+  \ContribRow{#1}{SR}{1}{#2}
+  \ContribRow{#1}{E}{0}{#2}
+  \node[anchor=south,font=\fontsize{6}{7}\selectfont,text=black!65]
+    at (axis description cs:.15,1.02) {Worse};
+  \node[anchor=south,font=\fontsize{6}{7}\selectfont]
+    at (axis description cs:.443,1.02) {Near-zero};
+  \node[anchor=south,font=\fontsize{6}{7}\selectfont,text=black!65]
+    at (axis description cs:.79,1.02) {Better};
+}
+\begin{tikzpicture}[font=\fontsize{7}{8}\selectfont]
+\begin{groupplot}[
+  group style={group name=contrib,group size=2 by 1,horizontal sep=7mm},
+  scale only axis,width=.40\textwidth,height=.27\textwidth,
+  % Signed log coordinates are prepared by the script; do not add xmode=log.
+  xmin=-3.3,xmax=4.15,ymin=-.48,ymax=3.48,
+  axis x line*=bottom,axis y line=none,
+  axis line style={line width=.45pt},tick align=outside,
+  major tick length=1.7pt,tick style={line width=.4pt},
+  xtick={-3,-2,0,2,3,4},xticklabels={$-1$,$-0.1$,$0$,$0.1$,$1$,$10$},
+  xticklabel style={font=\fontsize{6}{7}\selectfont},ytick=\empty,
+  title style={at={(.5,1.14)},anchor=south,font=\fontsize{7.5}{8.5}\selectfont},
+  clip=false
+]
+\nextgroupplot[title={(a) Primal improvement ($n=\ContribPrimalN$)}]
+\ContribPanel{\ContribPrimal}{1}
+\nextgroupplot[title={(b) Dual improvement ($n=\ContribDualN$)}]
+\ContribPanel{\ContribDual}{0}
+\end{groupplot}
+\node[anchor=north,font=\fontsize{7}{8}\selectfont]
+  at ($(contrib c1r1.south)!0.5!(contrib c2r1.south)+(0,-5mm)$)
+  {Gap reduction relative to CP+LP (percentage points)};
+\end{tikzpicture}
+\caption{Paired improvements in final primal and dual bounds under cost minimization.}
+\label{fig_compact_contributions}
+\endgroup
+\end{figure}

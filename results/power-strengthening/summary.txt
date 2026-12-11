@@ -1,0 +1,27 @@
+Power/strengthening: current merged TXT results only.
+Time region counts only Optimal runs within 300 s; other runs enter the LB-gap region.
+Adjustable-power costs use the shared reference pool, including two validated makespan schedules.
+Fixed-power references are separate; makespan references are common across comparable configurations.
+Supplemental references never change primal outcomes or optimality status.
+Gap means use shift 0.1%; UB gaps include only runs with feasible solutions.
+Zero gaps at x=0.535; positive gaps below 0.0001% at x=0.57; negative rounding <=0.001 clipped.
+
+panel method configuration n feasible solved final_count UB_SGM_pct LB_SGM_pct
+power-makespan MIP fixed 249 249 249 249 0.000000000 0.000000000
+power-makespan MIP adjustable 249 249 243 249 0.005659108 0.002944914
+power-makespan CP fixed 249 249 249 249 0.000000000 0.000000000
+power-makespan CP adjustable 249 249 248 249 0.000000000 0.001404763
+power-costs MIP fixed 249 249 249 249 0.000000000 0.000109871
+power-costs MIP adjustable 249 249 226 249 0.006287154 0.012066434
+power-costs CP fixed 249 249 198 249 0.000008897 0.046319092
+power-costs CP adjustable 249 249 4 249 0.037734067 0.983800027
+strengthening-makespan MIP with 336 336 330 336 0.004163784 0.002174172
+strengthening-makespan MIP without 336 331 291 336 0.050230856 0.053392543
+strengthening-makespan CP with 336 329 324 336 0.000000000 0.006633575
+strengthening-makespan CP without 336 330 107 336 0.000000000 4.416660417
+strengthening-costs MIP with 336 332 309 336 0.004699124 0.008811449
+strengthening-costs MIP without 336 324 214 336 0.019661543 0.022634770
+strengthening-costs CP with 336 320 7 336 0.030003544 0.625637995
+strengthening-costs CP without 336 321 6 336 0.005593301 75.935635325
+
+PASS: all 16 curves match paper cutoff counts; no missing reference/bound or changed result TXT.

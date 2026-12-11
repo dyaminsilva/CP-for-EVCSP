@@ -16,7 +16,7 @@ void require(bool condition, const std::string& message) {
     if (!condition) throw std::runtime_error(message);
 }
 
-// truncation to work with integer values
+// convert four-decimal input values to scaled integers without truncation.
 int scaledPower(const std::string& text) {
     const auto dot = text.find('.');
     require(!text.empty() && text.find_first_not_of("0123456789.") == std::string::npos &&
@@ -101,7 +101,7 @@ void EVCSP::loadInstance() {
             require(vehicle.id > 0 && ids.insert(vehicle.id).second && vehicle.firstChargingPeriod >= 1 &&
                     vehicle.lastChargingPeriod >= 0 && vehicle.lastChargingPeriod <= last_charging_period,
                     "Invalid vehicle ID, charging window or power requirement: " + line);
-            // Short/empty charging windows are allowed: the solvers certify infeasibility
+            // short/empty charging windows are allowed: the solvers certify infeasibility
             vehicle.powerRequirement = scaledPower(requirement);
             vehicle.minimumChargingPeriods = static_cast<int>(
                 (static_cast<long long>(vehicle.powerRequirement) + W.back() - 1) / W.back());

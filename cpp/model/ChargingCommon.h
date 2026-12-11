@@ -50,7 +50,7 @@ void appendChargingResult(const EVCSP& data, const ChargingResult& result,
 
 namespace charging {
 
-// Integer points per route and per period, shared by both formulations.
+// integer points per route and per period, shared by both formulations.
 struct PointBounds {
     std::vector<std::int64_t> required;
     std::int64_t total = 0;

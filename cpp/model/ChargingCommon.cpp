@@ -124,13 +124,11 @@ static std::string resultsHeader(const std::string& solver) {
     return header + (solver == "MILP" ? "Nodes\tCuts_in_use" : "Branches");
 }
 
+// write a new line in the results file
 void model::appendChargingResult(const EVCSP& data, const ChargingResult& result,
                                  const std::string& solver, const std::string& objective) {
     const bool milp = solver == "MILP";
-    const bool propagation = solver == "CP+" && objective == "costs" &&
-                             constants::Strengthen && constants::CostPropagation;
-    const std::string filename = std::string("results-") + (milp ? "MILP" : "CP")
-                               + (propagation ? "-propagation.txt" : ".txt");
+    const std::string filename = "results-" + solver + ".txt";
     std::ofstream out(filename, std::ios::app | std::ios::ate);
     if (!out) throw std::runtime_error("Cannot open " + filename);
     if (out.tellp() == 0) {

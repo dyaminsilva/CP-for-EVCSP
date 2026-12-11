@@ -1,6 +1,7 @@
 #include "CP.h"
-#include "CostLP.h"
-#include "CostPropagation.h"
+#include "SlackPropagation.h"
+#include "RoutePropagation.h"
+#include "EmbeddedPropagation.h"
 
 #include <ilcp/cp.h>
 
@@ -17,7 +18,7 @@ double optimizationTime(IloCP cp) {
     return std::max(0.0, cp.getInfo(IloCP::SolveTime) - cp.getInfo(IloCP::ExtractionTime));
 }
 
-// The native TimeLimit includes extraction; stop on optimization time instead.
+// the native TimeLimit includes extraction; stop on optimization time instead.
 class OptimizationTimeLimit final : public IloCP::Callback {
     double seconds_;
     bool extracted_ = false;
@@ -31,15 +32,9 @@ public:
     }
 };
 
-// container for the CP variables for one vehicle
-struct Intervals {
-    int vehicleId; // vehicle ID
-    IloIntervalVar I; // entire charging activity
-    IloIntervalVarArray B; // charging blocks
-    std::vector<IloIntervalVarArray> J; // power alternatives for each block
-};
+using model::Intervals;
 
-// One representation is used for callbacks, final recovery and incoming schedules.
+// recover present charging blocks from the interval model (i.e., recover the solution)
 std::vector<model::ChargingBlock> readBlocks(IloCP cp, const std::vector<Intervals>& routes) {
     std::vector<model::ChargingBlock> blocks;
     for (const auto& route : routes) {
@@ -57,15 +52,48 @@ std::vector<model::ChargingBlock> readBlocks(IloCP cp, const std::vector<Interva
     return blocks;
 }
 
+// duration-budget constraints shared by every CP variant and both objectives
+// return the aggregate energy expression for reuse by weighted-slack propagation
+IloIntExpr durationBudget(IloModel model, const Intervals& route,
+                          const std::vector<IloInt>& w, IloInt requirement, int window) {
+    const IloEnv env = model.getEnv();
+    const IloIntExpr chargingDuration = IloSizeOf(route.I);
+    IloIntExpr blockDuration(env);
+    IloIntExpr modeDuration(env);
+    IloIntExpr aggregateEnergy(env);
+    IloIntExpr energyDeficit(env);
+    for (IloInt k = 0; k < route.B.getSize(); ++k)
+        blockDuration += IloSizeOf(route.B[k], 0);
+    for (std::size_t ell = 0; ell < w.size(); ++ell) {
+        const std::string name = "h_r" + std::to_string(route.vehicleId) + "_l" + std::to_string(ell + 1);
+        IloIntVar h(env, 0, window, name.c_str());
+        IloIntExpr levelDuration(env);
+        for (const auto& J : route.J)
+            levelDuration += IloSizeOf(J[ell], 0);
+        model.add(h == levelDuration); // total time at this power, across all blocks
+        modeDuration += h;
+        aggregateEnergy += w[ell] * h;
+        if (ell + 1 < w.size())
+            energyDeficit += (w.back() - w[ell]) * h;
+    }
+    model.add(chargingDuration == blockDuration);
+    model.add(chargingDuration == modeDuration);
+    // these supplement the energy constraint on individual mode intervals.
+    model.add(aggregateEnergy >= requirement);
+    model.add(energyDeficit <= w.back() * chargingDuration - requirement);
+    return aggregateEnergy;
+}
+
+// builds the cost objective
 IloNumExpr costObjective(IloEnv env, const model::EVCSP& data,
                         const std::vector<Intervals>& routes,
                         const std::vector<IloInt>& w, IloIntVar peak) {
-    IloNumExpr cost(env); // time-of-use cost expression
+    IloNumExpr cost(env);
     const double toKW = constants::PowerUnitsToKW / constants::PowerScale;
     const double hours = data.tau / 60.0;
     const int T = data.last_charging_period;
 
-    // baseline time-of-use cost expression
+    // combine consecutive periods with the same tariff.
     for (int lo = 1; lo <= T;) {
         int hi = lo + 1;
         while (hi <= T && data.c[hi] == data.c[lo]) ++hi;
@@ -86,13 +114,18 @@ IloNumExpr costObjective(IloEnv env, const model::EVCSP& data,
 } // namespace
 
 namespace model {
-
-// solve the CP model
+// solves the CP model
 ChargingResult solveCP(const EVCSP& data, const std::string& objective, double timeLimit,
-                       bool log, bool useCostPropagation) {
+                       bool log, BoundMethod method) {
     const bool costs = objective == "costs";
     const bool strengthen = constants::Strengthen;
-    const bool propagation = costs && strengthen && constants::CostPropagation && useCostPropagation;
+    const bool useLP = method != BoundMethod::None;
+    const bool propagate = useLP && method != BoundMethod::InitialLP;
+    const bool useSlack = method == BoundMethod::Slack
+        || method == BoundMethod::Combined;
+    const bool useRoute = method == BoundMethod::Route
+        || method == BoundMethod::Combined;
+    // instance bounds and expression construction are outside optimization time.
     const auto points = strengthen ? charging::pointBounds(data) : charging::PointBounds{};
     const IloInt gridCapacity = data.maxPower;
     std::vector<IloInt> w;
@@ -104,29 +137,29 @@ ChargingResult solveCP(const EVCSP& data, const std::string& objective, double t
     }
 
     ChargingResult result;
-    CostLPBound lp;
-    if (propagation) {
-        lp = costLPBound(data, timeLimit); // solves the LP relaxation
-		result.lowerBound = std::max(points.cost, lp.value); // the lower bound is given by the LP relaxation or the analytical bounds
+    LPBound lp;
+    // if LP bounds are used, they are computed before the CP model is built
+    if (useLP) {
+        lp = lpBound(data, objective, timeLimit, method);
+        result.lowerBound = costs ? std::max(points.cost, lp.value) : std::ceil(lp.value);
         result.solveTime = lp.time;
         timeLimit = std::max(0.0, timeLimit - lp.time);
         if (log)
-            std::cout << "Initial cost LP bound: " << result.lowerBound
-                      << " (" << lp.time << " seconds of LP optimization)\n";
+            std::cout << "Initial " << (costs ? "cost" : "makespan") << " LP bound: " << result.lowerBound
+                      << " (" << lp.time << " seconds of LP solve and bound preparation)\n";
         if (timeLimit == 0.0) return result;
     }
-    // necessary workload bounds strengthen the interval formulation without restricting schedules.
+    // aggregate data for the optional workload bounds
     IloInt totalRequirement = 0;
     IloInt totalDuration = 0;
     int earliest = data.last_charging_period;
     int lastEnd = 0;
 
-    OptimizationTimeLimit optimizationLimit(timeLimit);
     IloEnv env;
     try {
         IloModel model(env);
-        IloCumulFunctionExpr chargerUsage(env); // charger usage constraints
-        IloCumulFunctionExpr gridUsage(env); // grid usage constraints
+        IloCumulFunctionExpr chargerUsage(env);
+        IloCumulFunctionExpr gridUsage(env);
         IloCumulFunctionExpr pointUsage(env); // discrete power points per period
         IloCumulFunctionExpr mandatoryGridUsage(env); // equivalent profile with a mandatory baseline
         IloCumulFunctionExpr mandatoryPointUsage(env); // equivalent power-point profile
@@ -135,15 +168,14 @@ ChargingResult solveCP(const EVCSP& data, const std::string& objective, double t
         routes.reserve(data.vehicles.size());
         bool impossible = false;
 
-        for (std::size_t rIndex = 0; rIndex < data.vehicles.size(); ++rIndex) { // for each vehicle
+        for (std::size_t rIndex = 0; rIndex < data.vehicles.size(); ++rIndex) {
             const auto& vehicle = data.vehicles[rIndex];
-            // an EV already at its target needs neither a charger nor an interval.
+            // an EV already at its target needs neither a charger nor an interval
             if (vehicle.powerRequirement == 0) continue;
             const int first = vehicle.firstChargingPeriod;
             const int endMax = vehicle.lastChargingPeriod + 1;
             const int window = endMax - first;
             const IloInt requirement = vehicle.powerRequirement;
-            // check for infeasibility
             if (data.B == 0 || w.empty() || window <= 0 ||
                 requirement > static_cast<IloInt>(window) * w.back()) {
                 model.add(IloFalseConstraint(env));
@@ -161,7 +193,6 @@ ChargingResult solveCP(const EVCSP& data, const std::string& objective, double t
             const std::string r = "r" + std::to_string(vehicle.id);
             routes.push_back({vehicle.id, IloIntervalVar(env), IloIntervalVarArray(env), {}});
             auto& route = routes.back();
-            // define the interval variable for the route
             route.I.setName(("I_" + r).c_str());
             route.I.setStartMin(first);              // CP-f: code interval endpoints are shifted by one from the paper
             route.I.setStartMax(endMax - duration);
@@ -171,7 +202,7 @@ ChargingResult solveCP(const EVCSP& data, const std::string& objective, double t
             IloIntExpr delivered(env);
             IloIntExpr assignedPoints(env);
 
-            for (int k = 0; k < blockCount; ++k) { // for each block
+            for (int k = 0; k < blockCount; ++k) {
                 const std::string rk = r + "_k" + std::to_string(k + 1);
                 IloIntervalVar B(env, ("B_" + rk).c_str()); // block interval variable
                 B.setOptional();
@@ -192,8 +223,8 @@ ChargingResult solveCP(const EVCSP& data, const std::string& objective, double t
                     mode.setSizeMin(1);
                     mode.setSizeMax(window - k);
                     J.add(mode);
-                    gridUsage += IloPulse(mode, w[ell]); // for the grid usage constraints
-                    delivered += w[ell] * IloSizeOf(mode, 0); // for the required energy constraints
+                    gridUsage += IloPulse(mode, w[ell]);
+                    delivered += w[ell] * IloSizeOf(mode, 0);
                     if (strengthen) {
                         const IloInt level = static_cast<IloInt>(ell + 1);
                         pointUsage += IloPulse(mode, level);
@@ -214,35 +245,11 @@ ChargingResult solveCP(const EVCSP& data, const std::string& objective, double t
             }
             model.add(delivered >= requirement);     // CP-j (required energy)
 
-            // Strengthening the duration budget constraints
-            // Shared by CP and CP+, for both cost and makespan objectives.
-            const IloIntExpr chargingDuration = IloSizeOf(route.I);
-            IloIntExpr blockDuration(env);
-            IloIntExpr modeDuration(env);
-            IloIntExpr aggregateEnergy(env);
-            IloIntExpr energyDeficit(env);
-            for (IloInt k = 0; k < route.B.getSize(); ++k)
-                blockDuration += IloSizeOf(route.B[k], 0);
-            for (std::size_t ell = 0; ell < w.size(); ++ell) {
-                const std::string name = "h_" + r + "_l" + std::to_string(ell + 1);
-                IloIntVar h(env, 0, window, name.c_str());
-                IloIntExpr levelDuration(env);
-                for (const auto& J : route.J)
-                    levelDuration += IloSizeOf(J[ell], 0);
-                model.add(h == levelDuration); // total time at this power, across all blocks
-                modeDuration += h;
-                aggregateEnergy += w[ell] * h;
-                if (ell + 1 < w.size())
-                    energyDeficit += (w.back() - w[ell]) * h;
-            }
-            model.add(chargingDuration == blockDuration);
-            model.add(chargingDuration == modeDuration);
-            // Keep the original energy constraint above; both aggregate forms share h.
-            model.add(aggregateEnergy >= requirement);
-            model.add(energyDeficit <= w.back() * chargingDuration - requirement);
+            route.energy = durationBudget(model, route, w, requirement, window);
+            route.points = assignedPoints;
 
-            // Strengthen minimum grid consumption on the mandatory I_r intervals
-            // Contiguous blocks cover I_r: baseline power plus the selected mode increments.
+            // mandatory minimum grid consumption, shared by every CP variant
+            // contiguous blocks cover I_r: baseline power plus the selected mode increments
             mandatoryGridUsage += IloPulse(route.I, w.front());
             if (strengthen)
                 mandatoryPointUsage += IloPulse(route.I, 1);
@@ -276,7 +283,7 @@ ChargingResult solveCP(const EVCSP& data, const std::string& objective, double t
                 const IloInt chargerBound = (totalDuration + data.B - 1) / data.B;
                 const IloInt discreteBound = static_cast<IloInt>((points.total + points.capacity - 1) / points.capacity);
                 const IloInt workloadBound = earliest + std::max({gridBound, chargerBound, discreteBound});
-                if (!costs) result.lowerBound = static_cast<double>(workloadBound - 1);
+                if (!costs) result.lowerBound = std::max(result.lowerBound, static_cast<double>(workloadBound - 1));
                 if (workloadBound > lastEnd) {
                     model.add(IloFalseConstraint(env));
                     result.explanation = "Total charging workload exceeds what the grid/chargers can deliver within the horizon.";
@@ -285,25 +292,53 @@ ChargingResult solveCP(const EVCSP& data, const std::string& objective, double t
                 model.add(mandatoryPointUsage <= static_cast<IloInt>(points.capacity));
                 model.add(makespan >= workloadBound); // (4) makespan lower bound
             }
+            // Only cost runs use peak demand and the electricity-cost expression.
+            IloIntVar peak(env, 0, costs ? gridCapacity : 0);
+            IloNumExpr cost(env);
             if (costs) {
-                IloIntVar peak(env, 0, gridCapacity);
                 model.add(gridUsage <= peak);            // CP-k
                 model.add(mandatoryGridUsage <= peak);   // expose the baseline to peak-demand propagation too
-                IloNumExpr cost = costObjective(env, data, routes, w, peak);
-                IloNumExpr objectiveCost(env);
-                objectiveCost += strengthen ? IloMax(cost, std::max(points.cost, result.lowerBound)) : cost;
-				if (propagation) { // reduced cost-based propagation
-                    std::vector<std::vector<IloIntervalVarArray>> modes;
-                    for (const auto& route : routes) modes.push_back(route.J); // collects charging intervals that will be linked to the arc variables via (5)
-                    // creates arc variables, path labels, and constraints (5) and (6);
-                    // returns a variable representing the resulting cost bound
-                    const IloNumExpr propagated = costPropagation(model, lp, modes);
-                    objectiveCost = IloMax(objectiveCost, propagated); //
+                cost = costObjective(env, data, routes, w, peak);
+            }
+
+            // Each helper returns a complete lower bound, including its LP reference.
+            IloNumExpr propagatedBound(env);
+            if (useSlack)
+                propagatedBound = slackPropagation(model, data, lp, routes, makespan, peak, cost);
+            double preparationTime = 0.0;
+            if (method == BoundMethod::Embedded) {
+                propagatedBound = embeddedPropagation(model, lp, routes, preparationTime);
+            } else if (useRoute) {
+                const IloNumExpr routeBound = routePropagation(model, lp, routes, preparationTime);
+                if (useSlack) {
+                    // Paper (12): z_L + sum_r(theta_r - cbar_r) + weighted slacks.
+                    // The route bound already includes z_L, so remove the slack reference before adding.
+                    const IloNumExpr weightedSlacks = propagatedBound - lp.slackConstant;
+                    propagatedBound = routeBound + weightedSlacks;
+                } else {
+                    propagatedBound = routeBound;
                 }
-                // cost objective
+            }
+            result.solveTime += preparationTime;
+            timeLimit = std::max(0.0, timeLimit - preparationTime);
+
+            if (costs) {
+                IloNumExpr objectiveCost(env);
+                objectiveCost += (strengthen || useLP)
+                    ? IloMax(cost, std::max(points.cost, result.lowerBound)) : cost; // here the bounds are incorporated
+                if (propagate)
+                    objectiveCost = IloMax(objectiveCost, propagatedBound);
                 model.add(IloMinimize(env, objectiveCost)); // CP-a
                 result.lowerBound = std::max(result.lowerBound, points.cost);
             } else {
+                if (useLP) {
+                    // LP bounds count the last occupied period; CP uses the exclusive end
+                    // keep an integer objective so an incumbent also limits the propagated bound
+                    // for makespan, we add explicit constraints for the bounds
+                    model.add(makespan >= result.lowerBound + 1);
+                    if (propagate)
+                        model.add(makespan >= propagatedBound + 1);
+                }
                 model.add(IloMinimize(env, makespan));    // Section 4.2: makespan objective (replaces CP-a)
             }
         }
@@ -312,6 +347,7 @@ ChargingResult solveCP(const EVCSP& data, const std::string& objective, double t
             env.end();
             return result;
         }
+        OptimizationTimeLimit optimizationLimit(timeLimit);
         IloCP cp(model);
         cp.setParameter(IloCP::TimeMode, IloCP::ElapsedTime);
         cp.setParameter(IloCP::PeriodicCallbackMinDelay, 0.01); // check the optimization budget frequently
@@ -329,7 +365,7 @@ ChargingResult solveCP(const EVCSP& data, const std::string& objective, double t
         else if (found) result.status = ChargingStatus::Feasible;
         else if (status == IloAlgorithm::Infeasible) result.status = ChargingStatus::Infeasible;
         if (cp.hasObjective()) {
-            // only makespan uses an exclusive end in CP.
+            // only makespan uses an exclusive end in CP
             const double bound = cp.getObjBound() - (costs ? 0.0 : 1.0);
             if (std::isfinite(bound)) result.lowerBound = std::max(result.lowerBound, bound);
         }
@@ -340,7 +376,7 @@ ChargingResult solveCP(const EVCSP& data, const std::string& objective, double t
             result.objectiveValue = costs ? cp.getObjValue() : std::max(0, result.completionTime - 1);
             result.lowerBound = std::min(result.lowerBound, result.objectiveValue);
         }
-		// close CPLEX and the environment
+        // release the CP solver before its environment
         cp.end();
         env.end();
         return result;
