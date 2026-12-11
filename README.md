@@ -28,16 +28,7 @@ Requires C++20 and IBM ILOG CPLEX Optimization Studio (CPLEX, CP Optimizer, and 
 
 ```sh
 bash build_linux.sh
-./CP-for-EVCSP C101-25 MILP costs
-./CP-for-EVCSP C101-25 CP costs
-./CP-for-EVCSP C101-25 CP-LP costs
-./CP-for-EVCSP C101-25 CP-S costs
-./CP-for-EVCSP C101-25 CP-R costs
 ./CP-for-EVCSP C101-25 CP-SR costs
-./CP-for-EVCSP C101-25 CP-E costs
-./CP-for-EVCSP C101-25 CP makespan
-./CP-for-EVCSP C101-25 CP-S makespan
-./CP-for-EVCSP C101-25 CP-R makespan
 ```
 
 The command syntax is `CP-for-EVCSP <instance> [MILP|CP|CP-LP|CP-S|CP-R|CP-SR|CP-E] [makespan|costs]`. Defaults are `MILP` and `makespan`. The instance name resolves to `instances/<instance>.txt`. Each run prints a schedule if one is found and appends a row to `results-<method>.txt`.
