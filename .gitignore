@@ -13,6 +13,7 @@
 /results/**
 !/results/**/
 !/results/**/results-*.txt
+!/results/reference-costs.txt
 
 # Visual Studio project files stay local.
 *.sln

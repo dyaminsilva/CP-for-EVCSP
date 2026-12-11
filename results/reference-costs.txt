@@ -1,0 +1,6 @@
+Reference costs for alpha = 1, adjustable power, and baseline tariffs (1,2,3):
+R201-50  384.073320
+R205-50  384.073260
+
+Evaluated from feasible MIP makespan schedules, including TOU and FRD costs.
+Used only for gap calculations; reported cost-run results are unchanged.
