@@ -22,3 +22,8 @@ These files use alpha = 1. To reproduce alpha = 0.85 or 0.70, create copies
 and multiply only each vehicle's required_power by alpha, rounding to four
 decimal places (nearest, ties up). Leave all other fields unchanged. The
 solver reads the scaled requirements directly; it has no alpha parameter.
+
+For fixed maximum power, create copies retaining only the largest value in
+POWER_LEVELS (here: POWER_LEVELS 17.9894). Keep all other fields unchanged,
+including MAX_ADJUSTMENTS 3; apply the alpha scaling above if needed. Both
+solvers use the supplied power levels directly; no fixed-power option is needed.
