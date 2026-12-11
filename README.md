@@ -44,23 +44,7 @@ The command syntax is `CP-for-EVCSP <instance> [MILP|CP|CP-LP|CP-S|CP-R|CP-SR|CP
 
 ## Experiment settings and results
 
-Solver parameters are defined in [cpp/CONSTANTS.h](cpp/CONSTANTS.h). The final paper results are available in [results/](results/README.md): 81 instance-level TXT tables, figure data and TikZ code, the tariff sensitivity table, and model-size counts from the final CP+SR and CP+E runs.
-
-CP running time includes optimization and numerical bound preparation. For LP-based variants, the initial LP solve and bound preparation are both reported and deducted from the CP search budget. This includes CP-R's conversion of modified arc costs into interval coefficients and CP-E's numerical network preparation. Model construction, extraction, and final schedule recovery are excluded. CP-R obtains its route-cost lower bounds from the optimal primal LP solution, without shortest- or longest-path calculations.
-
-## Reproduce the figures and summaries
-
-Run these commands from the repository root with Python 3.8 or later. They read the published TXT files; no solver, JSON files, or external Python packages are needed.
-
-```sh
-python tools/prepare_power_strengthening_plot.py
-python tools/prepare_integration_plot.py
-python tools/prepare_contributions_plot.py
-python tools/prepare_sensitivity_table.py
-python tools/prepare_model_size_summary.py
-```
-
-The scripts regenerate derived data and summaries without changing the instance-level results. See [results/FIGURES-OVERLEAF.txt](results/FIGURES-OVERLEAF.txt) for including the figures in LaTeX. Running-time means use shift 1 second; model-size means use shift 1 variable or constraint. Both use all observations in the corresponding comparison.
+Solver parameters are defined in [cpp/CONSTANTS.h](cpp/CONSTANTS.h). Results from the paper are available in [results/](results/).
 
 ## License
 

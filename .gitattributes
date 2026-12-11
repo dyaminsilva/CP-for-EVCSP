@@ -1,10 +1,5 @@
 # Keep shell scripts usable after a Windows checkout.
 *.sh text eol=lf
 
-# Preserve the audited result tables and logs byte for byte.
+# Preserve result tables byte for byte.
 /results/**/*.txt -text whitespace=cr-at-eol
-/results/**/*.log -text
-/results/**/*.dat -text whitespace=cr-at-eol
-
-# Keep the frozen CP+ snapshot consistent with its SHA-256 manifest.
-/archive/cpplus-20261203/** -text

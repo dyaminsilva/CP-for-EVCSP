@@ -7,30 +7,13 @@
 !/build_linux.sh
 !/build_macos.sh
 
-!/archive/
-/archive/*
-!/archive/cpplus-20261203/
-/archive/cpplus-20261203/*
-!/archive/cpplus-20261203/README.md
-!/archive/cpplus-20261203/README.original.md
-!/archive/cpplus-20261203/MANIFEST.sha256
-!/archive/cpplus-20261203/LICENSE
-!/archive/cpplus-20261203/build_linux.sh
-!/archive/cpplus-20261203/build_macos.sh
-!/archive/cpplus-20261203/cpp/
-!/archive/cpplus-20261203/instances/
-
 !/cpp/
 !/instances/
 !/results/
-!/tools/
-/tools/*
-!/tools/cost_plot_references.py
-!/tools/prepare_power_strengthening_plot.py
-!/tools/prepare_integration_plot.py
-!/tools/prepare_contributions_plot.py
-!/tools/prepare_sensitivity_table.py
-!/tools/prepare_model_size_summary.py
+/results/**
+!/results/**/
+!/results/**/results-*.txt
+!/results/README.md
 
 # Visual Studio project files stay local.
 *.sln
