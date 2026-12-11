@@ -8,11 +8,11 @@ The [112 baseline instances](instances/README.txt) build on the multigraph routi
 
 - **MIP:** arc-flow mixed-integer formulation.
 - **CP:** interval-based constraint programming.
-- **CP-LP:** CP with the initial LP objective bound only.
-- **CP-S:** CP-LP with slack-based propagation.
-- **CP-R:** CP-LP with route-based propagation using modified-cost expressions on the charging intervals.
-- **CP-SR:** CP-LP with additive slack and route contributions, sharing one LP solve and counting the LP bound once.
-- **CP-E:** CP-LP with embedded propagation: full charging networks and forward/backward path labels in CP.
+- **CP-LP:** initial arc-flow LP bound.
+- **CP-S:** slack-based propagation.
+- **CP-R:** route-based propagation.
+- **CP-SR:** combined slack-based and route-based propagation.
+- **CP-E:** embedded propagation.
 
 The paper denotes these CP extensions by CP+LP, CP+S, CP+R, CP+SR, and CP+E, respectively.
 
