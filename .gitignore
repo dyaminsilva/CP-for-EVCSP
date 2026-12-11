@@ -13,7 +13,6 @@
 /results/**
 !/results/**/
 !/results/**/results-*.txt
-!/results/README.md
 
 # Visual Studio project files stay local.
 *.sln
