@@ -18,8 +18,6 @@ The paper denotes these CP extensions by CP+LP, CP+S, CP+R, CP+SR, and CP+E, res
 
 All methods support costs and makespan. Additional valid inequalities and bounds are enabled by default.
 
-All CP variants share the model in [CP.cpp](cpp/model/CP.cpp); LP-based variants share [LPBound.cpp](cpp/model/LPBound.cpp). Slack, route, and embedded propagation are implemented in [SlackPropagation.cpp](cpp/model/SlackPropagation.cpp), [RoutePropagation.cpp](cpp/model/RoutePropagation.cpp), and [EmbeddedPropagation.cpp](cpp/model/EmbeddedPropagation.cpp), respectively. CP-SR reuses the slack and route expressions in CP.cpp.
-
 ## Build and run
 
 Requires C++20 and IBM ILOG CPLEX Optimization Studio (CPLEX, CP Optimizer, and Concert). Run from the project root.
