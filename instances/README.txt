@@ -27,6 +27,6 @@ not kWh. GRID_CAPACITY and POWER_LEVELS use the same unit (1 unit = 0.6 kW).
 Power values must use ordinary decimal notation with at most four decimal
 places (no scientific notation).
 
-For fixed maximum power, copy the files for the desired alpha and retain
-only the largest power level (POWER_LEVELS 17.9894). Keep all other fields
+For fixed maximum power, copy the files for the desired alpha. In each
+copy, keep only the largest value in POWER_LEVELS. Leave all other fields
 unchanged, including MAX_ADJUSTMENTS 3.
