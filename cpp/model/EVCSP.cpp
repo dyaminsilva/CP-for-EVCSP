@@ -55,6 +55,10 @@ using namespace model;
 // read the instance without modifying its parameters
 EVCSP::EVCSP(std::string name)
     : instanceName(std::move(name)), dataDirectory("instances") {
+    // Bare benchmark names default to the baseline. Keep standalone input files usable.
+    if (!std::filesystem::path(instanceName).has_parent_path() &&
+        !std::filesystem::exists(dataDirectory / (instanceName + ".txt")))
+        dataDirectory /= "alpha-1.0";
     loadInstance();
     setChargingCosts();
 }

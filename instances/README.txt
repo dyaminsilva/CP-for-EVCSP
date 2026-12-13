@@ -1,6 +1,15 @@
-Baseline charging instances
+Charging instances
 
-The 112 TXT files describe charging for fixed routes from the AP benchmark.
+Each folder contains the same 112 fixed route sets from the AP benchmark.
+  alpha-1.0    Original energy requirements
+  alpha-0.85   85% of the original requirements
+  alpha-0.7    70% of the original requirements
+
+Use C101-25 for the baseline or specify a folder, e.g., alpha-0.85/C101-25.
+Only required_power changes with alpha. Each value is multiplied by alpha
+and rounded to four decimal places (nearest, ties up). The solver reads
+these values directly.
+
 Each file is self-contained. Periods are numbered from 1 and last 5 minutes.
 
 HORIZON          Number of charging periods.
@@ -18,12 +27,6 @@ not kWh. GRID_CAPACITY and POWER_LEVELS use the same unit (1 unit = 0.6 kW).
 Power values must use ordinary decimal notation with at most four decimal
 places (no scientific notation).
 
-These files use alpha = 1. To reproduce alpha = 0.85 or 0.70, create copies
-and multiply only each vehicle's required_power by alpha, rounding to four
-decimal places (nearest, ties up). Leave all other fields unchanged. The
-solver reads the scaled requirements directly; it has no alpha parameter.
-
-For fixed maximum power, create copies retaining only the largest value in
-POWER_LEVELS (here: POWER_LEVELS 17.9894). Keep all other fields unchanged,
-including MAX_ADJUSTMENTS 3; apply the alpha scaling above if needed. Both
-solvers use the supplied power levels directly; no fixed-power option is needed.
+For fixed maximum power, copy the files for the desired alpha and retain
+only the largest power level (POWER_LEVELS 17.9894). Keep all other fields
+unchanged, including MAX_ADJUSTMENTS 3.

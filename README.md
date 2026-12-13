@@ -2,7 +2,7 @@
 
 C++ implementation for *Arc-Flow-Based Reduced-Cost Propagation in Constraint Programming for Electric Vehicle Charging Scheduling* by Daniel Yamín and Willem-Jan van Hoeve. Given fixed vehicle routes, the models schedule charging to minimize makespan or total charging cost (electricity and peak demand).
 
-The [112 baseline instances](instances/README.txt) build on the multigraph routing benchmark of Yamín, Desaulniers, and Mendoza ([INFORMS Journal on Computing, 2025](https://doi.org/10.1287/ijoc.2023.0404)). The vehicle routes are fixed to those obtained in their adjustable-power study ([Les Cahiers du GERAD, G-2026-63](https://www.gerad.ca/en/papers/G-2026-63)).
+The [112 baseline instances and their scaled variants](instances/README.txt) build on the multigraph routing benchmark of Yamín, Desaulniers, and Mendoza ([INFORMS Journal on Computing, 2025](https://doi.org/10.1287/ijoc.2023.0404)). The vehicle routes are fixed to those obtained in their adjustable-power study ([Les Cahiers du GERAD, G-2026-63](https://www.gerad.ca/en/papers/G-2026-63)).
 
 ## Methods
 
@@ -29,7 +29,7 @@ bash build_linux.sh
 ./CP-for-EVCSP C101-25 CP-SR costs
 ```
 
-The command syntax is `CP-for-EVCSP <instance> [MILP|CP|CP-LP|CP-S|CP-R|CP-SR|CP-E] [makespan|costs]`. Defaults are `MILP` and `makespan`. The instance name resolves to `instances/<instance>.txt`. Each run prints a schedule if one is found and appends a row to `results-<method>.txt`.
+The command syntax is `CP-for-EVCSP <instance> [MILP|CP|CP-LP|CP-S|CP-R|CP-SR|CP-E] [makespan|costs]`. Defaults are `MILP` and `makespan`. Use `C101-25` for the baseline or include the folder, e.g., `alpha-0.85/C101-25` or `alpha-0.7/C101-25`. Each run prints a schedule if one is found and appends a row to `results-<method>.txt`.
 
 ## Experiment settings and results
 
